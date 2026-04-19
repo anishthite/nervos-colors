@@ -1,0 +1,134 @@
+/*
+ * NERV-OS Terminal Design System — CSS Tokens
+ * ═════════════════════════════════════════════
+ * Copy this :root block into any project.
+ * All colors, fonts, spacing, and effects in one place.
+ */
+
+:root {
+  /* ── Backgrounds (warm purple-black scale) ── */
+  --void:      #05040A;
+  --deep:      #0A0810;
+  --base:      #100D16;
+  --surface:   #17131E;
+  --raised:    #1F1A28;
+  --hover:     #292330;
+  --active:    #342D3C;
+  --highlight: #3E3648;
+
+  /* ── Warm Amber (primary) ── */
+  --a50:  #FFF5E6; --a100: #FFE0B2; --a200: #FFCA7A; --a300: #FFB347;
+  --a400: #F59B2D; --a500: #E8873D; --a600: #D4722A; --a700: #B45D1F;
+  --a800: #8C4716; --a900: #5C2F0E;
+
+  /* ── Signal Orange (hot accent — magi #f06800) ── */
+  --o50:  #FFF0E8; --o100: #FFD4BB; --o200: #FFB48E; --o300: #FF9161;
+  --o400: #F06800; --o500: #D85C00; --o600: #B84E00; --o700: #8E3C00;
+
+  /* ── NERV Cyan (data) ── */
+  --c50:  #E0FFFE; --c100: #A8FFF8; --c200: #60F0E0; --c300: #3CFFD0;
+  --c400: #0CC0B8; --c500: #0A9E98; --c600: #088078; --c700: #066058;
+  --c800: #044540; --c900: #022A28;
+
+  /* ── Eva Purple (secondary) ── */
+  --p50:  #F3EDF8; --p100: #DCCBEF; --p200: #C4A9E5; --p300: #AC87DB;
+  --p400: #9570C7; --p500: #7E5AB3; --p600: #6A4899; --p700: #553A7A;
+  --p800: #402C5C; --p900: #2B1E3D;
+
+  /* ── Terminal Green (nominal) ── */
+  --g50:  #ECFBE8; --g100: #C6F0BC; --g200: #9FE490; --g300: #50FF10;
+  --g400: #48C830; --g500: #409820; --g600: #378C2B; --g700: #2A6F21;
+  --g800: #1D5218; --g900: #12360F;
+
+  /* ── MAGI Yellow (data highlights) ── */
+  --y50:  #FFFCE6; --y100: #FFF5B2; --y200: #F4E87A; --y300: #F4B000;
+  --y400: #D49A00; --y500: #B08000; --y600: #8C6600; --y700: #6A4D00;
+  --y800: #483400; --y900: #2A1E00;
+
+  /* ── Alert Red (critical) ── */
+  --r50:  #FDE8E8; --r100: #F8BABA; --r200: #F28D8D; --r300: #E86060;
+  --r400: #C80010; --r500: #A00010; --r600: #880010; --r700: #6A000C;
+  --r800: #500009; --r900: #380006;
+
+  /* ── Warm Neutrals ── */
+  --n50:  #F0E8E0; --n100: #E0D4C8; --n200: #C8B8A8; --n300: #A89484;
+  --n400: #887468; --n500: #685850; --n600: #4C403A; --n700: #382E2A;
+  --n800: #261E1C; --n900: #161210;
+
+  /* ── Semantic ── */
+  --text:    #E0D8CC;
+  --text-2:  var(--n400);
+  --text-3:  var(--n600);
+  --accent:  var(--a400);
+  --data:    var(--c400);
+  --border:  rgba(255,255,255,0.05);
+  --border-2: rgba(255,255,255,0.09);
+
+  /* ── Fonts ── */
+  --display: 'Saira Extra Condensed', 'Barlow Condensed', sans-serif;
+  --mono:    'JetBrains Mono', 'SF Mono', 'Berkeley Mono', monospace;
+  --serif:   'Noto Serif Display', 'Playfair Display', serif;
+  --jp:      'Shippori Mincho B1', serif;
+
+  /* ── Spacing ── */
+  --sp-xs: 4px;  --sp-sm: 8px;  --sp-md: 16px;
+  --sp-lg: 24px; --sp-xl: 32px; --sp-2xl: 48px; --sp-3xl: 64px;
+
+  /* ── Radii ── */
+  --r-sm: 3px; --r-md: 5px; --r-lg: 8px; --r-xl: 12px;
+
+  /* ── Glows (warm and faint — never flashy) ── */
+  --glow-a: 0 0 30px rgba(245,155,45,0.08);
+  --glow-c: 0 0 30px rgba(12,192,184,0.08);
+  --glow-p: 0 0 30px rgba(149,112,199,0.08);
+  --glow-r: 0 0 30px rgba(200,0,16,0.10);
+  --glow-g: 0 0 30px rgba(80,255,16,0.06);
+
+  /* ── Status Dot Glows ── */
+  --dot-ok:   0 0 6px rgba(80,255,16,0.4);
+  --dot-warn: 0 0 6px rgba(244,176,0,0.4);
+  --dot-err:  0 0 6px rgba(200,0,16,0.4);
+  --dot-info: 0 0 6px rgba(12,192,184,0.3);
+
+  /* ── Animations ── */
+  --anim-blink:   blink 1.1s step-end infinite;
+  --anim-breathe: breathe 3s ease-in-out infinite;
+  --anim-flash:   flash 2s ease-in-out infinite;
+}
+
+/* ── Keyframes ── */
+@keyframes blink   { 0%,100% { opacity:1 } 50% { opacity:0 } }
+@keyframes breathe { 0%,100% { opacity:0.4 } 50% { opacity:1 } }
+@keyframes flash   { 0%,100% { opacity:1 } 50% { opacity:0.4 } }
+
+/* ── Base ── */
+body {
+  background: var(--void);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── CRT Effects ── */
+.crt-scanlines {
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  background: repeating-linear-gradient(0deg,
+    transparent, transparent 2px,
+    rgba(0,0,0,0.035) 2px, rgba(0,0,0,0.035) 4px);
+}
+.crt-vignette {
+  position: fixed; inset: 0; z-index: 9998; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%,
+    transparent 55%, rgba(5,4,10,0.45) 100%);
+}
+
+/* ── Divider ── */
+.nerv-divider {
+  height: 1px; opacity: 0.5;
+  background: linear-gradient(90deg,
+    transparent, var(--c900) 15%, var(--a700) 40%,
+    var(--a500) 50%, var(--a700) 60%, var(--c900) 85%, transparent);
+}

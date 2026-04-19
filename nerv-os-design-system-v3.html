@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NERV-OS // Terminal Design System v3</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Saira+Extra+Condensed:wght@400;500;600;700;800&family=Noto+Serif+Display:wght@600;700;800;900&family=Shippori+Mincho+B1:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /*
+     * NERV-OS TERMINAL DESIGN SYSTEM v3
+     * ═══════════════════════════════════
+     * "The interfaces aren't meant to be read;
+     *  they're meant to be believed."
+     *
+     * Design philosophy: density over clarity.
+     * Narrative friction over ease. The UI breathes.
+     *
+     * References:
+     *   lotap/magi-theme — orange #f06800, cyan accents
+     *   xero/evangelion.nvim — editor colorscheme
+     *   Roboron3042/Cyberpunk-Neon — extended palette
+     *   TheGreatGildo/nerv-ui — CRT, components, fonts
+     *   Pedro Fleming — FUI/HUD recreations
+     *   Eva UI analysis — "designing for discomfort"
+     */
+
+    /* ── Backgrounds (warm purple-black) ── */
+    --void:     #05040A;
+    --deep:     #0A0810;
+    --base:     #100D16;
+    --surface:  #17131E;
+    --raised:   #1F1A28;
+    --hover:    #292330;
+    --active:   #342D3C;
+    --highlight:#3E3648;
+
+    /* ── Amber (primary — commands, cursor, active) ── */
+    --a50:#FFF5E6; --a100:#FFE0B2; --a200:#FFCA7A; --a300:#FFB347;
+    --a400:#F59B2D; --a500:#E8873D; --a600:#D4722A; --a700:#B45D1F;
+    --a800:#8C4716; --a900:#5C2F0E;
+
+    /* ── Orange (hot accent — keywords, magi #f06800) ── */
+    --o50:#FFF0E8; --o100:#FFD4BB; --o200:#FFB48E; --o300:#FF9161;
+    --o400:#F06800; --o500:#D85C00; --o600:#B84E00; --o700:#8E3C00;
+
+    /* ── Cyan (data readouts, paths, types) ── */
+    --c50:#E0FFFE; --c100:#A8FFF8; --c200:#60F0E0; --c300:#3CFFD0;
+    --c400:#0CC0B8; --c500:#0A9E98; --c600:#088078; --c700:#066058;
+    --c800:#044540; --c900:#022A28;
+
+    /* ── Purple (Unit-01, decorative, properties) ── */
+    --p50:#F3EDF8; --p100:#DCCBEF; --p200:#C4A9E5; --p300:#AC87DB;
+    --p400:#9570C7; --p500:#7E5AB3; --p600:#6A4899; --p700:#553A7A;
+    --p800:#402C5C; --p900:#2B1E3D;
+
+    /* ── Green (nominal, success) ── */
+    --g300:#50FF10; --g400:#48C830; --g500:#409820; --g700:#2A6F21;
+
+    /* ── Yellow (data, constants) ── */
+    --y200:#F4E87A; --y300:#F4B000; --y500:#B08000;
+
+    /* ── Red (critical, error) ── */
+    --r200:#F28D8D; --r300:#E86060; --r400:#C80010; --r500:#A00010;
+    --r700:#6A000C; --r800:#500009; --r900:#380006;
+
+    /* ── Neutrals (warm) ── */
+    --n50:#F0E8E0; --n100:#E0D4C8; --n200:#C8B8A8; --n300:#A89484;
+    --n400:#887468; --n500:#685850; --n600:#4C403A; --n700:#382E2A;
+    --n800:#261E1C;
+
+    /* ── Semantic ── */
+    --text:      #E0D8CC;
+    --text-2:    var(--n400);
+    --text-3:    var(--n600);
+    --accent:    var(--a400);
+    --data:      var(--c400);
+    --border:    rgba(255,255,255,0.05);
+    --border-2:  rgba(255,255,255,0.09);
+
+    /* ── Fonts ── */
+    --mono:    'JetBrains Mono', 'SF Mono', 'Berkeley Mono', monospace;
+    --display: 'Saira Extra Condensed', 'Barlow Condensed', sans-serif;
+    --serif:   'Noto Serif Display', 'Playfair Display', serif;
+    --jp:      'Shippori Mincho B1', serif;
+
+    /* ── Glows ── */
+    --glow-a: 0 0 30px rgba(245,155,45,0.08);
+    --glow-c: 0 0 30px rgba(12,192,184,0.08);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--void);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* ═══ CRT ═══ */
+  .crt-scanlines {
+    position: fixed; inset:0; z-index:9999; pointer-events:none;
+    background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.035) 2px,rgba(0,0,0,0.035) 4px);
+  }
+  .crt-vignette {
+    position: fixed; inset:0; z-index:9998; pointer-events:none;
+    background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(5,4,10,0.45) 100%);
+  }
+
+  .page { max-width:1100px; margin:0 auto; padding:48px 28px 80px; }
+
+  /* ═══ HEADER ═══ */
+  .header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: start;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 48px;
+  }
+
+  .header-left .tag {
+    font-family: var(--display);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--text-3);
+    margin-bottom: 6px;
+  }
+
+  .header-left h1 {
+    font-family: var(--display);
+    font-size: 72px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 0.85;
+    color: var(--text);
+    text-transform: uppercase;
+  }
+  .header-left h1 .acc { color: var(--a400); }
+  .header-left h1 .dim { color: var(--n600); font-weight: 500; font-size: 42px; }
+
+  .header-left .sub {
+    font-size: 11px;
+    color: var(--text-2);
+    margin-top: 10px;
+    letter-spacing: 0.3px;
+  }
+
+  .header-left .jp {
+    font-family: var(--jp);
+    font-size: 13px;
+    color: var(--n700);
+    margin-top: 4px;
+    font-weight: 500;
+  }
+
+  .header-right {
+    text-align: right;
+    font-size: 10px;
+    color: var(--text-3);
+    line-height: 1.8;
+    letter-spacing: 0.5px;
+  }
+  .header-right .live {
+    color: var(--g300);
+    animation: breathe 3s ease-in-out infinite;
+  }
+  @keyframes breathe { 0%,100%{opacity:0.4} 50%{opacity:1} }
+
+  .refs {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px;
+  }
+  .ref {
+    font-size: 9px; color: var(--c600); text-decoration: none;
+    padding: 1px 7px; border: 1px solid var(--c900); border-radius: 99px;
+    letter-spacing: 0.3px; transition: all 0.12s;
+  }
+  .ref:hover { border-color: var(--c600); color: var(--c300); }
+
+  /* ═══ SECTION ═══ */
+  .s { margin-bottom: 52px; }
+  .sh {
+    display: flex; align-items: baseline; gap: 10px;
+    padding-bottom: 6px; border-bottom: 1px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .sh .num {
+    font-family: var(--display); font-size: 13px; font-weight: 700;
+    color: var(--o400); letter-spacing: 2px;
+  }
+  .sh h2 {
+    font-family: var(--display); font-size: 22px; font-weight: 700;
+    color: var(--text); text-transform: uppercase; letter-spacing: 1px;
+  }
+  .sh .jp-label {
+    font-family: var(--jp); font-size: 12px; color: var(--n700);
+    margin-left: auto; font-weight: 500;
+  }
+
+  /* ═══ DESIGN PHILOSOPHY ═══ */
+  .philosophy {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 20px;
+  }
+  .philosophy .cell {
+    background: var(--surface);
+    padding: 16px 18px;
+  }
+  .philosophy .cell-title {
+    font-family: var(--display);
+    font-size: 14px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--a400);
+    margin-bottom: 6px;
+  }
+  .philosophy .cell p {
+    font-size: 11px;
+    color: var(--text-2);
+    line-height: 1.55;
+  }
+
+  /* ═══ PALETTE — INLINE DENSE ═══ */
+  .palette-row {
+    display: flex; gap: 1px; border-radius: 4px; overflow: hidden;
+    margin-bottom: 2px;
+  }
+  .palette-row .sw {
+    flex:1; height:40px;
+    display:flex; align-items:flex-end; justify-content:center;
+    padding-bottom:3px; font-size:7px; font-weight:600; letter-spacing:0.5px;
+    transition: transform 0.1s;
+  }
+  .palette-row .sw:hover { transform:scaleY(1.3); z-index:1; }
+  .palette-label {
+    display: flex; align-items: baseline; gap: 8px;
+    margin-bottom: 4px; margin-top: 14px;
+  }
+  .palette-label span {
+    font-family: var(--display); font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 2px; color: var(--text-2);
+  }
+  .palette-label .use {
+    font-family: var(--mono); font-size: 9px; color: var(--text-3);
+    letter-spacing: 0.5px; text-transform: none;
+  }
+
+  /* ═══ FONT SPECIMENS ═══ */
+  .fonts-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 1px;
+    background: var(--border); border-radius: 6px; overflow: hidden;
+  }
+  .font-card {
+    background: var(--surface); padding: 20px;
+  }
+  .font-card .meta {
+    font-size: 9px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--text-3); margin-bottom: 8px;
+  }
+  .font-card .sample-display {
+    font-family: var(--display); font-size: 36px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 1px; line-height: 1;
+    color: var(--text);
+  }
+  .font-card .sample-mono {
+    font-family: var(--mono); font-size: 14px; font-weight: 400;
+    color: var(--c400); line-height: 1.5;
+  }
+  .font-card .sample-serif {
+    font-family: var(--serif); font-size: 28px; font-weight: 700;
+    color: var(--text); line-height: 1.2;
+  }
+  .font-card .sample-jp {
+    font-family: var(--jp); font-size: 22px; font-weight: 700;
+    color: var(--n300); line-height: 1.4;
+  }
+  .font-card .note {
+    font-size: 10px; color: var(--text-3); margin-top: 8px; line-height: 1.5;
+  }
+
+  /* ═══ TYPE SCALE ═══ */
+  .type-scale {
+    display: flex; flex-direction: column; gap: 0;
+    border: 1px solid var(--border); border-radius: 6px; overflow: hidden;
+  }
+  .type-scale .row {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .type-scale .row:last-child { border-bottom: none; }
+  .type-scale .row .spec {
+    font-size: 9px; color: var(--text-3); white-space: nowrap;
+    margin-left: 16px; letter-spacing: 0.3px;
+  }
+
+  /* ═══ TERMINAL ═══ */
+  .terminal {
+    background: var(--deep);
+    border: 1px solid var(--border-2);
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: var(--glow-a);
+  }
+  .term-bar {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 14px; background:var(--surface);
+    border-bottom:1px solid var(--border);
+  }
+  .dots { display:flex; gap:5px; }
+  .dot { width:9px; height:9px; border-radius:50%; }
+  .dot-r { background:var(--r400); }
+  .dot-a { background:var(--a400); }
+  .dot-g { background:var(--g400); }
+  .term-title { font-size:9px; color:var(--text-3); letter-spacing:1.5px; }
+  .tabs { display:flex; }
+  .tab { padding:2px 9px; font-size:9px; color:var(--text-3); border-radius:3px 3px 0 0; }
+  .tab.on { background:var(--deep); color:var(--c400); }
+
+  .term-body { padding:18px; font-size:12px; line-height:1.75; }
+  .pl { display:flex; gap:5px; margin-bottom:1px; }
+  .pu  { color:var(--a400); font-weight:500; }
+  .pat { color:var(--text-3); }
+  .ph  { color:var(--p400); }
+  .pp  { color:var(--c400); }
+  .pb  { color:var(--g300); }
+  .ps  { color:var(--o400); font-weight:700; }
+  .pc  { color:var(--text); }
+  .ol  { color:var(--text-2); margin-bottom:1px; }
+  .oh  { color:var(--a300); }
+  .ok  { color:var(--g300); }
+  .oe  { color:var(--r300); }
+  .od  { color:var(--text-3); }
+  .oi  { color:var(--p300); }
+  .oc  { color:var(--c300); }
+  .ow  { color:var(--y300); }
+  .bl  { height:16px; }
+  .cur { display:inline-block; width:7px; height:13px; background:var(--a400); animation:blink 1.1s step-end infinite; vertical-align:text-bottom; margin-left:1px; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+  /* ═══ SYNTAX ═══ */
+  .syn { background:var(--deep); border:1px solid var(--border); border-radius:8px; padding:18px; font-size:12.5px; line-height:1.8; overflow-x:auto; }
+  .sk { color:var(--o400); font-weight:500; }
+  .sf { color:var(--a300); }
+  .ss { color:var(--g300); }
+  .sn { color:var(--y300); }
+  .st { color:var(--c400); }
+  .sc { color:var(--n600); font-style:italic; }
+  .so { color:var(--text-2); }
+  .sp { color:var(--p300); }
+  .sb { color:var(--n500); }
+  .sv { color:var(--c300); }
+  .sbi{ color:var(--p400); }
+
+  .syn-legend {
+    display:flex; flex-wrap:wrap; gap:6px 14px;
+    margin-top:12px; padding-top:12px; border-top:1px solid var(--border);
+  }
+  .sl { display:flex; align-items:center; gap:5px; font-size:9px; color:var(--text-3); }
+  .sld { width:7px; height:7px; border-radius:2px; }
+
+  /* ═══ COMPONENTS ═══ */
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media(max-width:700px) { .grid2{grid-template-columns:1fr} .philosophy{grid-template-columns:1fr} .fonts-grid{grid-template-columns:1fr} }
+
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:18px; }
+  .card-label {
+    font-family:var(--display); font-size:10px; font-weight:700;
+    letter-spacing:2.5px; text-transform:uppercase; color:var(--text-3);
+    margin-bottom:12px;
+  }
+
+  .btn-row { display:flex; flex-wrap:wrap; gap:6px; }
+  .btn {
+    padding:6px 14px; border-radius:4px; font-family:var(--mono);
+    font-size:10px; font-weight:500; cursor:pointer; transition:all 0.12s;
+    border:1px solid; letter-spacing:0.5px;
+  }
+  .btn-a { background:var(--a700); color:var(--a100); border-color:var(--a600); }
+  .btn-a:hover { background:var(--a600); box-shadow:var(--glow-a); }
+  .btn-c { background:var(--c800); color:var(--c200); border-color:var(--c700); }
+  .btn-c:hover { background:var(--c700); box-shadow:var(--glow-c); }
+  .btn-g { background:transparent; color:var(--text-2); border-color:var(--border-2); }
+  .btn-g:hover { border-color:var(--text-2); color:var(--text); }
+  .btn-r { background:var(--r800); color:var(--r200); border-color:var(--r700); }
+
+  .si { display:flex; align-items:center; gap:7px; font-size:10.5px; margin-bottom:5px; }
+  .sid { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+  .sid-ok   { background:var(--g300); box-shadow:0 0 6px rgba(80,255,16,0.4); }
+  .sid-warn { background:var(--y300); box-shadow:0 0 6px rgba(244,176,0,0.4); }
+  .sid-err  { background:var(--r400); box-shadow:0 0 6px rgba(200,0,16,0.4); }
+  .sid-info { background:var(--c400); box-shadow:0 0 6px rgba(12,192,184,0.3); }
+  .sit { color:var(--text-2); }
+  .siv { margin-left:auto; font-weight:500; font-variant-numeric:tabular-nums; }
+
+  .inp { background:var(--deep); border:1px solid var(--border); border-radius:4px; padding:6px 9px; font-family:var(--mono); font-size:11px; color:var(--text); width:100%; margin-top:4px; }
+  .inp:focus { outline:none; border-color:var(--c700); box-shadow:0 0 0 2px rgba(12,192,184,0.08); }
+  .inp-label { font-size:8px; letter-spacing:2px; color:var(--text-3); text-transform:uppercase; margin-top:8px; }
+  .inp-label:first-child { margin-top:0; }
+
+  .badge { padding:1px 8px; border-radius:99px; font-size:8px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; border:1px solid; display:inline-block; }
+  .badge-a { background:var(--a900); color:var(--a200); border-color:var(--a800); }
+  .badge-c { background:var(--c900); color:var(--c200); border-color:var(--c800); }
+  .badge-g { background:#12360F; color:#9FE490; border-color:#1D5218; }
+  .badge-r { background:var(--r900); color:var(--r200); border-color:var(--r800); }
+  .badge-p { background:var(--p900); color:var(--p200); border-color:var(--p800); }
+
+  .pbar { height:3px; background:var(--hover); border-radius:2px; overflow:hidden; margin-top:3px; }
+  .pfill { height:100%; border-radius:2px; }
+  .pfill-a { background:var(--a500); box-shadow:0 0 6px rgba(245,155,45,0.25); }
+  .pfill-c { background:var(--c400); box-shadow:0 0 6px rgba(12,192,184,0.25); }
+  .pfill-p { background:var(--p400); box-shadow:0 0 6px rgba(149,112,199,0.2); }
+  .pm { display:flex; justify-content:space-between; font-size:9px; margin-top:8px; }
+  .pm span:first-child { color:var(--text-2); }
+  .pm span:last-child { color:var(--text); font-weight:500; font-variant-numeric:tabular-nums; }
+
+  /* ═══ ALERTS ═══ */
+  .alerts { display:flex; flex-direction:column; gap:6px; }
+  .alert { display:flex; align-items:center; gap:8px; padding:7px 14px; border-radius:5px; font-size:10.5px; border-left:3px solid; }
+  .alert-i { background:rgba(12,192,184,0.04); border-left-color:var(--c400); color:var(--c200); }
+  .alert-s { background:rgba(80,255,16,0.03); border-left-color:var(--g300); color:#9FE490; }
+  .alert-w { background:rgba(244,176,0,0.04); border-left-color:var(--y300); color:var(--y200); }
+  .alert-e { background:rgba(200,0,16,0.04); border-left-color:var(--r400); color:var(--r200); }
+  .alert-icon { font-weight:700; font-size:12px; width:14px; text-align:center; flex-shrink:0; }
+
+  /* ═══ HUD ═══ */
+  .hud { background:var(--surface); border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+  .hud-bar {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:5px 14px; background:var(--raised); border-bottom:1px solid var(--border);
+    font-family:var(--display); font-size:10px; font-weight:700;
+    letter-spacing:2.5px; text-transform:uppercase; color:var(--text-3);
+  }
+  .hud-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; padding:14px; }
+  .hud-stat { text-align:center; }
+  .hud-val { font-family:var(--display); font-size:32px; font-weight:800; line-height:1; }
+  .hud-lbl { font-family:var(--display); font-size:9px; font-weight:700; letter-spacing:2px; text-transform:uppercase; color:var(--text-3); margin-top:3px; }
+
+  /* ═══ EMERGENCY ═══ */
+  .emerg { background:var(--surface); border:2px solid var(--r700); border-radius:8px; overflow:hidden; position:relative; }
+  .emerg::before { content:''; position:absolute; inset:0; background:repeating-linear-gradient(-45deg,transparent,transparent 18px,rgba(200,0,16,0.025) 18px,rgba(200,0,16,0.025) 36px); pointer-events:none; }
+  .emerg-bar { display:flex; align-items:center; justify-content:space-between; padding:6px 14px; background:var(--r900); border-bottom:1px solid var(--r800); position:relative; z-index:1; }
+  .emerg-label { font-family:var(--display); font-size:12px; font-weight:800; letter-spacing:3px; text-transform:uppercase; color:var(--r200); animation:flash 2s ease-in-out infinite; }
+  @keyframes flash { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .emerg-jp { font-family:var(--jp); font-size:11px; color:var(--r400); }
+  .emerg-body { padding:14px 18px; position:relative; z-index:1; font-size:11px; color:var(--r200); line-height:1.6; }
+  .emerg-code { color:var(--r400); font-weight:600; }
+
+  /* ═══ DIVIDERS ═══ */
+  .div {
+    height:1px; margin:48px 0; opacity:0.5;
+    background:linear-gradient(90deg,transparent,var(--c900) 15%,var(--a700) 40%,var(--a500) 50%,var(--a700) 60%,var(--c900) 85%,transparent);
+  }
+
+  /* ═══ FOOTER ═══ */
+  .footer {
+    text-align:center; padding-top:24px; border-top:1px solid var(--border); margin-top:52px;
+  }
+  .footer p {
+    font-family:var(--display); font-size:10px; font-weight:700;
+    letter-spacing:4px; text-transform:uppercase; color:var(--text-3);
+  }
+  .footer .jp { font-family:var(--jp); font-size:12px; color:var(--n700); margin-top:4px; letter-spacing:0; }
+</style>
+</head>
+<body>
+<div class="crt-scanlines"></div>
+<div class="crt-vignette"></div>
+<div class="page">
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="header">
+    <div class="header-left">
+      <div class="tag">Design System // Classified // v3.0</div>
+      <h1>NERV<span class="acc">-OS</span> <span class="dim">端末</span></h1>
+      <p class="sub">Terminal design system — warm retrofuturistic / Evangelion-inspired</p>
+      <p class="jp">ネルフ端末設計システム — 全ては計画の内に</p>
+      <div class="refs">
+        <a class="ref" href="https://github.com/lotap/magi-theme">magi-theme</a>
+        <a class="ref" href="https://github.com/xero/evangelion.nvim">evangelion.nvim</a>
+        <a class="ref" href="https://github.com/Roboron3042/Cyberpunk-Neon">Cyberpunk-Neon</a>
+        <a class="ref" href="https://github.com/TheGreatGildo/nerv-ui">nerv-ui</a>
+        <a class="ref" href="https://www.pedrofleming.com/neongenesisevangelion">Fleming FUI</a>
+      </div>
+    </div>
+    <div class="header-right">
+      build 2026.04.14<br>
+      <span class="live">● system online</span><br>
+      status: nominal<br>
+      magi: 3/3 nodes
+    </div>
+  </header>
+
+  <!-- ═══ 01 PHILOSOPHY ═══ -->
+  <section class="s">
+    <div class="sh">
+      <span class="num">01</span>
+      <h2>Philosophy</h2>
+      <span class="jp-label">哲学</span>
+    </div>
+    <div class="philosophy">
+      <div class="cell">
+        <div class="cell-title">Density</div>
+        <p>The Eva UI works because it's <em>dense</em>. Information overlaps, cascades, and competes for attention. The rhythm and texture of data matters more than any single readout. Pack it in.</p>
+      </div>
+      <div class="cell">
+        <div class="cell-title">Friction</div>
+        <p>Good terminal UI creates narrative tension. Don't simplify everything — amplify what matters. Let warnings feel urgent, let data feel alive, let the system <em>breathe</em>.</p>
+      </div>
+      <div class="cell">
+        <div class="cell-title">Warmth</div>
+        <p>Cyberpunk is usually cold. This system runs warm. Amber phosphors, not blue LEDs. Worn surfaces, not chrome. The glow of a CRT at 2AM, not a sterile lab display.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 02 PALETTE ═══ -->
+  <section class="s">
+    <div class="sh"><span class="num">02</span><h2>Color System</h2><span class="jp-label">色彩</span></div>
+
+    <div class="palette-label"><span>Backgrounds</span><span class="use">warm purple-black scale</span></div>
+    <div class="palette-row">
+      <div class="sw" style="background:#05040A"><span style="color:var(--n400)">void</span></div>
+      <div class="sw" style="background:#0A0810"><span style="color:var(--n400)">deep</span></div>
+      <div class="sw" style="background:#100D16"><span style="color:var(--n400)">base</span></div>
+      <div class="sw" style="background:#17131E"><span style="color:var(--n400)">srf</span></div>
+      <div class="sw" style="background:#1F1A28"><span style="color:var(--n400)">rsd</span></div>
+      <div class="sw" style="background:#292330"><span style="color:var(--n300)">hvr</span></div>
+      <div class="sw" style="background:#342D3C"><span style="color:var(--n300)">act</span></div>
+      <div class="sw" style="background:#3E3648"><span style="color:var(--n200)">hi</span></div>
+    </div>
+
+    <div class="palette-label"><span>Warm Amber</span><span class="use">primary — commands, cursor, prompt, active UI</span></div>
+    <div class="palette-row">
+      <div class="sw" style="background:var(--a50)"><span style="color:var(--a900)">50</span></div>
+      <div class="sw" style="background:var(--a100)"><span style="color:var(--a900)">100</span></div>
+      <div class="sw" style="background:var(--a200)"><span style="color:var(--a900)">200</span></div>
+      <div class="sw" style="background:var(--a300)"><span style="color:var(--a900)">300</span></div>
+      <div class="sw" style="background:var(--a400)"><span style="color:var(--a900)">400</span></div>
+      <div class="sw" style="background:var(--a500)"><span style="color:var(--a50)">500</span></div>
+      <div class="sw" style="background:var(--a600)"><span style="color:var(--a50)">600</span></div>
+      <div class="sw" style="background:var(--a700)"><span style="color:var(--a100)">700</span></div>
+      <div class="sw" style="background:var(--a800)"><span style="color:var(--a200)">800</span></div>
+      <div class="sw" style="background:var(--a900)"><span style="color:var(--a200)">900</span></div>
+    </div>
+
+    <div class="palette-label"><span>Signal Orange</span><span class="use">hot accent — keywords, urgency (magi #f06800)</span></div>
+    <div class="palette-row">
+      <div class="sw" style="background:var(--o50)"><span style="color:var(--o700)">50</span></div>
+      <div class="sw" style="background:var(--o100)"><span style="color:var(--o700)">100</span></div>
+      <div class="sw" style="background:var(--o200)"><span style="color:var(--o700)">200</span></div>
+      <div class="sw" style="background:var(--o300)"><span style="color:var(--o700)">300</span></div>
+      <div class="sw" style="background:var(--o400)"><span style="color:var(--o50)">400</span></div>
+      <div class="sw" style="background:var(--o500)"><span style="color:var(--o50)">500</span></div>
+      <div class="sw" style="background:var(--o600)"><span style="color:var(--o100)">600</span></div>
+      <div class="sw" style="background:var(--o700)"><span style="color:var(--o100)">700</span></div>
+    </div>
+
+    <div class="palette-label"><span>NERV Cyan</span><span class="use">data — readouts, paths, types, secondary info</span></div>
+    <div class="palette-row">
+      <div class="sw" style="background:var(--c50)"><span style="color:var(--c900)">50</span></div>
+      <div class="sw" style="background:var(--c100)"><span style="color:var(--c900)">100</span></div>
+      <div class="sw" style="background:var(--c200)"><span style="color:var(--c900)">200</span></div>
+      <div class="sw" style="background:var(--c300)"><span style="color:var(--c900)">300</span></div>
+      <div class="sw" style="background:var(--c400)"><span style="color:var(--c50)">400</span></div>
+      <div class="sw" style="background:var(--c500)"><span style="color:var(--c50)">500</span></div>
+      <div class="sw" style="background:var(--c600)"><span style="color:var(--c100)">600</span></div>
+      <div class="sw" style="background:var(--c700)"><span style="color:var(--c100)">700</span></div>
+      <div class="sw" style="background:var(--c800)"><span style="color:var(--c200)">800</span></div>
+      <div class="sw" style="background:var(--c900)"><span style="color:var(--c200)">900</span></div>
+    </div>
+
+    <div class="palette-label"><span>Eva Purple</span><span class="use">secondary — Unit-01, properties, builtins</span></div>
+    <div class="palette-row">
+      <div class="sw" style="background:var(--p50)"><span style="color:var(--p900)">50</span></div>
+      <div class="sw" style="background:var(--p100)"><span style="color:var(--p900)">100</span></div>
+      <div class="sw" style="background:var(--p200)"><span style="color:var(--p900)">200</span></div>
+      <div class="sw" style="background:var(--p300)"><span style="color:var(--p900)">300</span></div>
+      <div class="sw" style="background:var(--p400)"><span style="color:var(--p50)">400</span></div>
+      <div class="sw" style="background:var(--p500)"><span style="color:var(--p50)">500</span></div>
+      <div class="sw" style="background:var(--p600)"><span style="color:var(--p100)">600</span></div>
+      <div class="sw" style="background:var(--p700)"><span style="color:var(--p100)">700</span></div>
+      <div class="sw" style="background:var(--p800)"><span style="color:var(--p200)">800</span></div>
+      <div class="sw" style="background:var(--p900)"><span style="color:var(--p200)">900</span></div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;margin-top:14px">
+      <div>
+        <div class="palette-label"><span>Green</span><span class="use">nominal</span></div>
+        <div class="palette-row">
+          <div class="sw" style="background:var(--g300)"><span style="color:#12360F">300</span></div>
+          <div class="sw" style="background:var(--g400)"><span style="color:#ECFBE8">400</span></div>
+          <div class="sw" style="background:var(--g500)"><span style="color:#ECFBE8">500</span></div>
+          <div class="sw" style="background:var(--g700)"><span style="color:#C6F0BC">700</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="palette-label"><span>Yellow</span><span class="use">data</span></div>
+        <div class="palette-row">
+          <div class="sw" style="background:var(--y200)"><span style="color:#2A1E00">200</span></div>
+          <div class="sw" style="background:var(--y300)"><span style="color:#2A1E00">300</span></div>
+          <div class="sw" style="background:var(--y500)"><span style="color:#FFFCE6">500</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="palette-label"><span>Red</span><span class="use">critical</span></div>
+        <div class="palette-row">
+          <div class="sw" style="background:var(--r300)"><span style="color:var(--r900)">300</span></div>
+          <div class="sw" style="background:var(--r400)"><span style="color:var(--r200)">400</span></div>
+          <div class="sw" style="background:var(--r500)"><span style="color:var(--r200)">500</span></div>
+          <div class="sw" style="background:var(--r700)"><span style="color:var(--r200)">700</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="palette-label"><span>Neutral</span><span class="use">text</span></div>
+        <div class="palette-row">
+          <div class="sw" style="background:var(--n50)"><span style="color:var(--n800)">50</span></div>
+          <div class="sw" style="background:var(--n300)"><span style="color:var(--n800)">300</span></div>
+          <div class="sw" style="background:var(--n500)"><span style="color:var(--n50)">500</span></div>
+          <div class="sw" style="background:var(--n700)"><span style="color:var(--n200)">700</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="div"></div>
+
+  <!-- ═══ 03 TYPOGRAPHY ═══ -->
+  <section class="s">
+    <div class="sh"><span class="num">03</span><h2>Typography</h2><span class="jp-label">文字</span></div>
+
+    <div class="fonts-grid">
+      <div class="font-card">
+        <div class="meta">Display — Saira Extra Condensed</div>
+        <div class="sample-display">PATTERN<br>BLUE</div>
+        <div class="note">Military instrumentation feel. Tall, compressed, authoritative. Use for headings, labels, HUD stats. Always uppercase. Always letter-spaced.</div>
+      </div>
+      <div class="font-card">
+        <div class="meta">Mono — JetBrains Mono</div>
+        <div class="sample-mono">const magi = await<br>  connect({ depth: 4096 });<br>// all systems nominal</div>
+        <div class="note">Terminal text, code, data readouts. The workhorse. Light weight (400) for dark backgrounds — bold renders too heavy on dark.</div>
+      </div>
+      <div class="font-card">
+        <div class="meta">Dramatic — Noto Serif Display</div>
+        <div class="sample-serif">God's in his<br>heaven.</div>
+        <div class="note">For rare dramatic moments. Title cards, splash screens, emotional weight. Use sparingly — once per page maximum.</div>
+      </div>
+      <div class="font-card">
+        <div class="meta">Japanese — Shippori Mincho B1</div>
+        <div class="sample-jp">第壱種戦闘配置<br>全ては計画の内に</div>
+        <div class="note">Functional Japanese labels, not decorative. Section markers, status codes, emergency callouts. Traditional mincho style grounds the retrofuturism.</div>
+      </div>
+    </div>
+
+    <div class="type-scale" style="margin-top:16px">
+      <div class="row">
+        <span style="font-family:var(--display);font-size:42px;font-weight:800;text-transform:uppercase;letter-spacing:2px;line-height:1">NERV-OS</span>
+        <span class="spec">Display XL / Saira 800 / 42px / ls: 2px</span>
+      </div>
+      <div class="row">
+        <span style="font-family:var(--display);font-size:28px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px">System Initialized</span>
+        <span class="spec">Display LG / Saira 700 / 28px / ls: 1.5px</span>
+      </div>
+      <div class="row">
+        <span style="font-family:var(--display);font-size:18px;font-weight:600;text-transform:uppercase;letter-spacing:2px;color:var(--a400)">Pattern Blue Detected</span>
+        <span class="spec">Display MD / Saira 600 / 18px / ls: 2px</span>
+      </div>
+      <div class="row">
+        <span style="font-family:var(--display);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:3px;color:var(--text-3)">System Status // Operational</span>
+        <span class="spec">Label / Saira 700 / 10px / ls: 3px</span>
+      </div>
+      <div class="row">
+        <span style="font-family:var(--mono);font-size:14px;color:var(--c400)">const synapse = await connect();</span>
+        <span class="spec">Mono LG / JBMono 400 / 14px</span>
+      </div>
+      <div class="row">
+        <span style="font-family:var(--mono);font-size:12px">deploying to production cluster...</span>
+        <span class="spec">Mono MD / JBMono 400 / 12px</span>
+      </div>
+      <div class="row">
+        <span style="font-family:var(--mono);font-size:10px;color:var(--text-2)">// secondary context, metadata</span>
+        <span class="spec">Mono SM / JBMono 400 / 10px</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 04 SYNTAX ═══ -->
+  <section class="s">
+    <div class="sh"><span class="num">04</span><h2>Syntax</h2><span class="jp-label">構文</span></div>
+    <div class="syn">
+<span class="sc">// MAGI System — neural consensus engine</span>
+<span class="sk">import</span> <span class="sb">{</span> <span class="st">NeuralBridge</span><span class="so">,</span> <span class="st">SyncProtocol</span> <span class="sb">}</span> <span class="sk">from</span> <span class="ss">"@nerv/core"</span><span class="so">;</span>
+
+<span class="sk">interface</span> <span class="st">MagiNode</span> <span class="sb">{</span>
+  <span class="sp">name</span><span class="so">:</span> <span class="ss">"melchior"</span> <span class="so">|</span> <span class="ss">"balthasar"</span> <span class="so">|</span> <span class="ss">"casper"</span><span class="so">;</span>
+  <span class="sp">syncRate</span><span class="so">:</span> <span class="sbi">number</span><span class="so">;</span>
+  <span class="sp">status</span><span class="so">:</span> <span class="ss">"online"</span> <span class="so">|</span> <span class="ss">"degraded"</span><span class="so">;</span>
+<span class="sb">}</span>
+
+<span class="sk">const</span> <span class="sv">MAX_DEPTH</span> <span class="so">=</span> <span class="sn">4096</span><span class="so">;</span>
+
+<span class="sk">async function</span> <span class="sf">initConsensus</span><span class="sb">(</span>
+  <span class="so">nodes:</span> <span class="st">MagiNode</span><span class="sb">[]</span><span class="so">,</span>
+  <span class="so">bridge:</span> <span class="st">NeuralBridge</span>
+<span class="sb">)</span> <span class="sb">{</span>
+  <span class="sk">const</span> active <span class="so">=</span> nodes<span class="so">.</span><span class="sf">filter</span><span class="sb">(</span>n <span class="so">=&gt;</span> n<span class="so">.</span><span class="sp">status</span> <span class="so">===</span> <span class="ss">"online"</span><span class="sb">)</span><span class="so">;</span>
+  <span class="sk">await</span> bridge<span class="so">.</span><span class="sf">handshake</span><span class="sb">(</span>active<span class="so">,</span> <span class="sb">{</span> <span class="sp">depth</span><span class="so">:</span> <span class="sv">MAX_DEPTH</span> <span class="sb">}</span><span class="sb">)</span><span class="so">;</span>
+  <span class="sk">return</span> active<span class="so">.</span><span class="sp">length</span> <span class="so">&gt;=</span> <span class="sn">2</span><span class="so">;</span> <span class="sc">// majority required</span>
+<span class="sb">}</span></div>
+    <div class="syn-legend">
+      <div class="sl"><div class="sld" style="background:var(--o400)"></div>keyword</div>
+      <div class="sl"><div class="sld" style="background:var(--a300)"></div>function</div>
+      <div class="sl"><div class="sld" style="background:var(--c400)"></div>type</div>
+      <div class="sl"><div class="sld" style="background:var(--g300)"></div>string</div>
+      <div class="sl"><div class="sld" style="background:var(--y300)"></div>number</div>
+      <div class="sl"><div class="sld" style="background:var(--p300)"></div>property</div>
+      <div class="sl"><div class="sld" style="background:var(--c300)"></div>constant</div>
+      <div class="sl"><div class="sld" style="background:var(--p400)"></div>builtin</div>
+      <div class="sl"><div class="sld" style="background:var(--n600)"></div>comment</div>
+    </div>
+  </section>
+
+  <!-- ═══ 05 TERMINAL ═══ -->
+  <section class="s">
+    <div class="sh"><span class="num">05</span><h2>Terminal</h2><span class="jp-label">端末</span></div>
+    <div class="terminal">
+      <div class="term-bar">
+        <div class="dots"><div class="dot dot-r"></div><div class="dot dot-a"></div><div class="dot dot-g"></div></div>
+        <span class="term-title">nerv-os — ghostty — 120×40</span>
+        <div class="tabs"><div class="tab on">main</div><div class="tab">logs</div><div class="tab">magi</div></div>
+      </div>
+      <div class="term-body">
+<div class="pl"><span class="pu">rei</span><span class="pat">@</span><span class="ph">nerv</span> <span class="pp">~/projects/magi</span> <span class="pb">(main)</span> <span class="ps">❯</span> <span class="pc">deploy --env production --sync</span></div>
+<div class="bl"></div>
+<div class="ol"><span class="oh">NERV-OS</span> <span class="od">v3.14.159</span> <span class="od">// build 2026.04.14</span></div>
+<div class="ol"><span class="od">╭──────────────────────────────────────────────╮</span></div>
+<div class="ol"><span class="od">│</span> <span class="oc">MAGI</span> consensus engine initializing...       <span class="od">│</span></div>
+<div class="ol"><span class="od">╰──────────────────────────────────────────────╯</span></div>
+<div class="ol"><span class="od">[</span><span class="oi">info</span><span class="od">]</span> Connecting to MAGI cluster...</div>
+<div class="ol"><span class="od">[</span><span class="oi">info</span><span class="od">]</span> Auth handshake: <span class="ok">verified</span> <span class="od">(sig: ed25519)</span></div>
+<div class="ol"><span class="od">[</span><span class="oc">sync</span><span class="od">]</span> Melchior .... <span class="ok">online</span>  <span class="od">(sync: 99.7%)</span></div>
+<div class="ol"><span class="od">[</span><span class="oc">sync</span><span class="od">]</span> Balthasar ... <span class="ok">online</span>  <span class="od">(sync: 99.4%)</span></div>
+<div class="ol"><span class="od">[</span><span class="oc">sync</span><span class="od">]</span> Casper ...... <span class="ow">degraded</span> <span class="od">(sync: 87.2%)</span></div>
+<div class="ol"><span class="od">[</span><span class="oh">build</span><span class="od">]</span> Resolving dependencies <span class="od">(847 modules)</span></div>
+<div class="ol"><span class="od">[</span><span class="oh">build</span><span class="od">]</span> Bundle: <span class="ok">2.4MB</span> <span class="od">(gzip: 890KB)</span></div>
+<div class="ol"><span class="od">[</span><span class="ok">done</span><span class="od">]</span> <span class="ok">Deploy complete</span> in <span class="oc">14.2s</span></div>
+<div class="ol"><span class="od">[</span><span class="ok">done</span><span class="od">]</span> All systems <span class="ok">operational</span></div>
+<div class="bl"></div>
+<div class="pl"><span class="pu">rei</span><span class="pat">@</span><span class="ph">nerv</span> <span class="pp">~/projects/magi</span> <span class="pb">(main)</span> <span class="ps">❯</span> <span class="cur"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="div"></div>
+
+  <!-- ═══ 06 COMPONENTS ═══ -->
+  <section class="s">
+    <div class="sh"><span class="num">06</span><h2>Components</h2><span class="jp-label">部品</span></div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-label">Buttons</div>
+        <div class="btn-row">
+          <button class="btn btn-a">Deploy</button>
+          <button class="btn btn-c">Sync</button>
+          <button class="btn btn-g">Cancel</button>
+          <button class="btn btn-r">Abort</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Status</div>
+        <div class="si"><div class="sid sid-ok"></div><span class="sit">MAGI-01 Melchior</span><span class="siv" style="color:var(--g300)">online</span></div>
+        <div class="si"><div class="sid sid-ok"></div><span class="sit">MAGI-02 Balthasar</span><span class="siv" style="color:var(--g300)">online</span></div>
+        <div class="si"><div class="sid sid-warn"></div><span class="sit">MAGI-03 Casper</span><span class="siv" style="color:var(--y300)">degraded</span></div>
+        <div class="si"><div class="sid sid-err"></div><span class="sit">Dummy System</span><span class="siv" style="color:var(--r300)">offline</span></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Inputs</div>
+        <div class="inp-label">Pilot designation</div>
+        <input class="inp" value="UNIT-01" readonly>
+        <div class="inp-label">Auth token</div>
+        <input class="inp" type="password" value="secrettoken" readonly>
+        <div class="inp-label">Sync target</div>
+        <input class="inp" placeholder="cluster://magi-primary..." readonly>
+      </div>
+      <div class="card">
+        <div class="card-label">Badges & Progress</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px">
+          <span class="badge badge-a">Priority</span>
+          <span class="badge badge-c">Synced</span>
+          <span class="badge badge-g">Nominal</span>
+          <span class="badge badge-r">Critical</span>
+          <span class="badge badge-p">Encrypted</span>
+        </div>
+        <div class="pm"><span>Sync progress</span><span>78%</span></div>
+        <div class="pbar"><div class="pfill pfill-a" style="width:78%"></div></div>
+        <div class="pm"><span>AT field integrity</span><span>94%</span></div>
+        <div class="pbar"><div class="pfill pfill-c" style="width:94%"></div></div>
+        <div class="pm"><span>Neural link</span><span>62%</span></div>
+        <div class="pbar"><div class="pfill pfill-p" style="width:62%"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ 07 ALERTS ═══ -->
+  <section class="s">
+    <div class="sh"><span class="num">07</span><h2>Notifications</h2><span class="jp-label">通知</span></div>
+    <div class="alerts">
+      <div class="alert alert-i"><span class="alert-icon">i</span>MAGI consensus reached. Awaiting pilot authorization. <span style="color:var(--c500)">[2/3 nodes]</span></div>
+      <div class="alert alert-s"><span class="alert-icon">+</span>Neural sync complete. All systems nominal. <span style="color:var(--g500)">14.2s</span></div>
+      <div class="alert alert-w"><span class="alert-icon">!</span>Pattern blue at <span style="color:var(--y300)">33.7°N 135.2°E</span>. Initiating defensive protocols.</div>
+      <div class="alert alert-e"><span class="alert-icon">×</span>Terminal Dogma connection lost. <span style="color:var(--r400)">ERR_SYNC_TIMEOUT</span></div>
+    </div>
+  </section>
+
+  <!-- ═══ 08 HUD ═══ -->
+  <section class="s">
+    <div class="sh"><span class="num">08</span><h2>HUD Panel</h2><span class="jp-label">計器</span></div>
+    <div class="hud">
+      <div class="hud-bar"><span>System Overview — 第三新東京市</span><span style="color:var(--g300)" class="live">● Live</span></div>
+      <div class="hud-grid">
+        <div class="hud-stat"><div class="hud-val" style="color:var(--a400)">99.7<span style="font-size:14px;color:var(--text-3)">%</span></div><div class="hud-lbl">Uptime</div></div>
+        <div class="hud-stat"><div class="hud-val" style="color:var(--c400)">847</div><div class="hud-lbl">Modules</div></div>
+        <div class="hud-stat"><div class="hud-val" style="color:var(--p400)">3</div><div class="hud-lbl">MAGI</div></div>
+        <div class="hud-stat"><div class="hud-val" style="color:var(--r400)">2</div><div class="hud-lbl">Alerts</div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="div"></div>
+
+  <!-- ═══ 09 EMERGENCY ═══ -->
+  <section class="s">
+    <div class="sh"><span class="num">09</span><h2>Emergency Mode</h2><span class="jp-label">緊急</span></div>
+    <div class="emerg">
+      <div class="emerg-bar">
+        <span class="emerg-label">⚠ Emergency — Level 1 Alert</span>
+        <span class="emerg-jp">第壱種戦闘配置</span>
+      </div>
+      <div class="emerg-body">
+        <span class="emerg-code">[CRITICAL]</span> AT field collapse on Unit-01. Sync rate below threshold.
+        All personnel assume <span class="emerg-code">battle stations</span>.
+        MAGI override <span class="emerg-code">SIGMA-7</span> active.<br>
+        <span style="color:var(--r700);font-size:9px;letter-spacing:2px;margin-top:8px;display:block">碇シンジ — 緊急招集 // PILOT STATUS: MISSING</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══ FOOTER ═══ -->
+  <footer class="footer">
+    <p>NERV-OS Design System v3 — Terminal Edition</p>
+    <p class="jp">神は天に在り、世は全て事もなし</p>
+  </footer>
+
+</div>
+</body>
+</html>
